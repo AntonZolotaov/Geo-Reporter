@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Map Reporting Application</title>
+    
+    <!-- External Libraries -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/exif-js/2.3.0/exif.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/togeojson/0.16.0/togeojson.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background: #f5f5f5;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 30px;
+            font-size: 28px;
+            border-bottom: 3px solid #3498db;
+            padding-bottom: 15px;
+        }
+
+        .controls {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        .control-group {
+            margin-bottom: 15px;
+        }
+
+        .control-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            display: inline-block;
+            cursor: pointer;
+            background: #3498db;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 6px;
+            border: none;
+            font-size: 14px;
+            transition: background-color 0.3s;
+        }
+
+        .file-input-wrapper:hover {
+            background: #2980b9;
+        }
+
+        .file-input-wrapper input[type=file] {
+            position: absolute;
+            left: -9999px;
+        }
+
+        .btn {
+            background: #27ae60;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 10px 10px 0;
+            transition: background-color 0.3s;
+        }
+
+        .btn:hover {
+            background: #229954;
+        }
+
+        .btn-secondary {
+            background: #34495e;
+        }
+
+        .btn-secondary:hover {
+            background: #2c3e50;
+        }
+
+        #mapContainer {
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        #map {
+            height: 500px;
+            width: 100%;
+        }
+
+        .content-panels {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .panel {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .panel h3 {
+            color: #2c3e50;
+            margin-bottom: 15px;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 8px;
+        }
+
+        .photo-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #3498db;
+        }
+
+        .photo-thumbnail {
+            width: 80px;
+            height: 60px;
+            object-fit: cover;
+            border-radius: 6px;
+            margin-right: 15px;
+            border: 2px solid #ddd;
+        }
+
+        .photo-info h4 {
+            margin-bottom: 5px;
+            color: #2c3e50;
+            font-size: 16px;
+        }
+
+        .photo-info p {
+            margin: 2px 0;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .kml-item {
+            margin-bottom: 15px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #e74c3c;
+        }
+
+        .kml-item h4 {
+            margin-bottom: 8px;
+            color: #2c3e50;
+            font-size: 16px;
+        }
+
+        .kml-item p {
+            margin: 4px 0;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .status-area {
+            margin-top: 20px;
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 10px;
+            border-left: 4px solid #dc3545;
+        }
+
+        .success {
+            background: #d1e7dd;
+            color: #0f5132;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 10px;
+            border-left: 4px solid #198754;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+        }
+
+        .modal-content {
+            background-color: white;
+            margin: 2% auto;
+            padding: 0;
+            width: 90%;
+            max-width: 800px;
+            height: 90%;
+            border-radius: 8px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .modal-header {
+            background-color: #2c3e50;
+            color: white;
+            padding: 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-body {
+            padding: 0;
+            height: calc(100% - 140px);
+            overflow-y: auto;
+        }
+
+        .modal-footer {
+            padding: 1rem;
+            border-top: 1px solid #ddd;
+            text-align: right;
+        }
+
+        .close {
+            color: white;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            line-height: 1;
+        }
+
+        .close:hover {
+            opacity: 0.7;
+        }
+
+        .report-content {
+            background: white;
+            width: 210mm;
+            min-height: 297mm;
+            margin: 0 auto;
+            padding: 15mm;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            font-family: Arial, sans-serif;
+        }
+
+        .report-title {
+            text-align: center;
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: #2c3e50;
+        }
+
+        .report-section {
+            margin-bottom: 20px;
+        }
+
+        .report-section h3 {
+            color: #2c3e50;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 5px;
+            margin-bottom: 10px;
+        }
+
+        .photo-map-pair {
+            display: flex;
+            align-items: flex-start;
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            background: #fafafa;
+            gap: 20px;
+            min-height: 350px;
+        }
+
+        .photo-map {
+            width: 45%;
+            min-width: 300px;
+        }
+
+        .live-map {
+            width: 100%;
+            height: 300px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+        }
+
+        .map-controls {
+            margin-bottom: 10px;
+            padding: 8px;
+            background: #e9ecef;
+            border-radius: 4px;
+            text-align: center;
+        }
+
+        .map-controls label {
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .map-controls input[type="checkbox"] {
+            margin-right: 6px;
+        }
+
+        .photo-details {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+        }
+
+        .report-photo-image {
+            width: 100%;
+            max-width: 350px;
+            max-height: 250px;
+            object-fit: cover;
+            border-radius: 6px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            border: 1px solid #ddd;
+            margin-bottom: 15px;
+        }
+
+        .photo-info-text {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 6px;
+            border-left: 4px solid #3498db;
+        }
+
+        .photo-info-text h4 {
+            margin: 0 0 10px 0;
+            color: #2c3e50;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .photo-info-text p {
+            margin: 6px 0;
+            font-size: 14px;
+            color: #555;
+            line-height: 1.4;
+        }
+
+        .page-break {
+            page-break-before: always;
+            height: 0;
+        }
+
+        @media print {
+            .photo-map-pair {
+                page-break-inside: avoid;
+            }
+            body {
+                margin: 10px;
+                background: white;
+            }
+            .map-controls {
+                display: none;
+            }
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            font-size: 18px;
+            color: #666;
+        }
+
+        @media (max-width: 768px) {
+            .content-panels {
+                grid-template-columns: 1fr;
+            }
+            
+            .photo-map-pair {
+                flex-direction: column;
+                gap: 15px;
+            }
+            
+            .photo-map {
+                width: 100%;
+                min-width: auto;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>Map Reporting Application</h1>
+        
+        <div class="controls">
+            <div class="control-group">
+                <label>Add Photos with GPS Data:</label>
+                <div class="file-input-wrapper">
+                    <input type="file" id="photoInput" accept=".jpg,.jpeg" multiple>
+                    Drop JPG photos here or click to select
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <label>Add KML Files:</label>
+                <div class="file-input-wrapper">
+                    <input type="file" id="kmlInput" accept=".kml" multiple>
+                    Drop KML files here or click to select
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <button class="btn" onclick="previewReport()">Preview Report</button>
+                <button class="btn btn-secondary" onclick="exportToHTML()">Export HTML</button>
+            </div>
+        </div>
+
+        <div id="mapContainer">
+            <div id="map"></div>
+        </div>
+
+        <div class="content-panels">
+            <div class="panel">
+                <h3>Photos (<span id="photoCount">0</span>)</h3>
+                <div id="photoContainer"></div>
+            </div>
+            
+            <div class="panel">
+                <h3>KML Data (<span id="kmlCount">0</span>)</h3>
+                <div id="kmlContainer"></div>
+            </div>
+        </div>
+
+        <div class="status-area" id="statusArea"></div>
+    </div>
+
+    <!-- Report Modal -->
+    <div id="reportModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Report Preview</h2>
+                <span class="close" onclick="closeModal()">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="report-content" id="reportContent"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal()">Close</button>
+                <button class="btn" onclick="exportToHTML()">Export HTML</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let map;
+        let photoMarkers = [];
+        let kmlLayers = [];
+        let photos = [];
+        let kmlData = [];
+        let liveMaps = {};
+        let liveMapKMLLayers = {};
+
+        // Initialize main map
+        function initializeMap() {
+            map = L.map('map').setView([37.7749, -122.4194], 10);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+        }
+
+        // Handle photo input
+        document.getElementById('photoInput').addEventListener('change', function(e) {
+            console.log('Photo input changed, files:', e.target.files.length);
+            if (e.target.files.length === 0) {
+                showError('No files selected.');
+                return;
+            }
+            handlePhotos(e.target.files);
+        });
+
+        // Handle KML input
+        document.getElementById('kmlInput').addEventListener('change', function(e) {
+            handleKMLFiles(e.target.files);
+        });
+
+        // Handle drag and drop and click functionality
+        function setupDragAndDrop() {
+            const photoInput = document.querySelector('#photoInput');
+            const kmlInput = document.querySelector('#kmlInput');
+            const photoWrapper = photoInput.parentElement;
+            const kmlWrapper = kmlInput.parentElement;
+
+            // Make wrappers clickable
+            photoWrapper.addEventListener('click', function() {
+                photoInput.click();
+            });
+            
+            kmlWrapper.addEventListener('click', function() {
+                kmlInput.click();
+            });
+
+            [photoWrapper, kmlWrapper].forEach(element => {
+                element.addEventListener('dragover', function(e) {
+                    e.preventDefault();
+                    this.style.backgroundColor = '#e3f2fd';
+                });
+
+                element.addEventListener('dragleave', function(e) {
+                    e.preventDefault();
+                    this.style.backgroundColor = '';
+                });
+
+                element.addEventListener('drop', function(e) {
+                    e.preventDefault();
+                    this.style.backgroundColor = '';
+                    
+                    const files = e.dataTransfer.files;
+                    if (element === photoWrapper) {
+                        handlePhotos(files);
+                    } else {
+                        handleKMLFiles(files);
+                    }
+                });
+            });
+        }
+
+        // Handle photo files with GPS extraction
+        function handlePhotos(files) {
+            if (!window.EXIF) {
+                showError('EXIF library not loaded. Please refresh the page.');
+                return;
+            }
+            
+            showSuccess('Processing ' + files.length + ' file(s)...');
+            
+            Array.from(files).forEach(file => {
+                console.log('Processing file:', file.name, 'Type:', file.type, 'Size:', file.size);
+                
+                if (file.type.startsWith('image/')) {
+                    EXIF.getData(file, function() {
+                        console.log('EXIF data extracted for:', file.name);
+                        
+                        const lat = EXIF.getTag(this, 'GPSLatitude');
+                        const lon = EXIF.getTag(this, 'GPSLongitude');
+                        const latRef = EXIF.getTag(this, 'GPSLatitudeRef');
+                        const lonRef = EXIF.getTag(this, 'GPSLongitudeRef');
+
+                        console.log('GPS data found:', { lat, lon, latRef, lonRef });
+
+                        if (lat && lon && latRef && lonRef) {
+                            const latitude = convertDMSToDD(lat, latRef);
+                            const longitude = convertDMSToDD(lon, lonRef);
+                            
+                            console.log('Converted coordinates:', latitude, longitude);
+
+                            const reader = new FileReader();
+                            reader.onload = function(e) {
+                                const photoData = {
+                                    id: 'photo_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+                                    name: file.name,
+                                    src: e.target.result,
+                                    latitude: latitude,
+                                    longitude: longitude,
+                                    timestamp: new Date().toISOString()
+                                };
+
+                                photos.push(photoData);
+                                addPhotoMarker(photoData);
+                                displayPhoto(photoData);
+                                updateCounts();
+                                showSuccess('Photo added: ' + file.name + ' at ' + latitude.toFixed(6) + ', ' + longitude.toFixed(6));
+                            };
+                            reader.readAsDataURL(file);
+                        } else {
+                            // Photo without GPS - still add it but let user place manually
+                            showError('No GPS coordinates found in: ' + file.name + '. Photo will be added without location data.');
+                            
+                            const reader = new FileReader();
+                            reader.onload = function(e) {
+                                const photoData = {
+                                    id: 'photo_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+                                    name: file.name,
+                                    src: e.target.result,
+                                    latitude: null,
+                                    longitude: null,
+                                    timestamp: new Date().toISOString()
+                                };
+
+                                photos.push(photoData);
+                                displayPhoto(photoData);
+                                updateCounts();
+                                showSuccess('Photo added without GPS: ' + file.name + ' (you can manually add location if needed)');
+                            };
+                            reader.readAsDataURL(file);
+                        }
+                    });
+                } else {
+                    showError('File ' + file.name + ' is not an image file. Only JPG/JPEG files are supported.');
+                }
+            });
+        }
+
+        // Handle KML files
+        function handleKMLFiles(files) {
+            Array.from(files).forEach(file => {
+                if (file.name.endsWith('.kml')) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        try {
+                            const kmlText = e.target.result;
+                            const parser = new DOMParser();
+                            const kmlDoc = parser.parseFromString(kmlText, 'text/xml');
+                            const geojson = toGeoJSON.kml(kmlDoc);
+
+                            if (geojson.features && geojson.features.length > 0) {
+                                const kmlItem = {
+                                    id: 'kml_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+                                    name: file.name,
+                                    geojson: geojson,
+                                    timestamp: new Date().toISOString()
+                                };
+
+                                kmlData.push(kmlItem);
+                                addKMLLayer(kmlItem);
+                                displayKML(kmlItem);
+                                updateCounts();
+                                showSuccess('KML loaded: ' + file.name + ' (' + geojson.features.length + ' features)');
+                            } else {
+                                showError('No valid features found in: ' + file.name);
+                            }
+                        } catch (error) {
+                            showError('Error parsing KML file: ' + file.name);
+                            console.error('KML parsing error:', error);
+                        }
+                    };
+                    reader.readAsText(file);
+                }
+            });
+        }
+
+        // Convert GPS DMS to decimal degrees
+        function convertDMSToDD(dms, ref) {
+            let dd = dms[0] + dms[1]/60 + dms[2]/3600;
+            if (ref === 'S' || ref === 'W') dd = dd * -1;
+            return dd;
+        }
+
+        // Add photo marker to map
+        function addPhotoMarker(photoData) {
+            // Only add marker if photo has GPS coordinates
+            if (photoData.latitude !== null && photoData.longitude !== null) {
+                const marker = L.marker([photoData.latitude, photoData.longitude])
+                    .bindPopup('<strong>' + photoData.name + '</strong><br>Lat: ' + photoData.latitude.toFixed(6) + '<br>Lon: ' + photoData.longitude.toFixed(6))
+                    .addTo(map);
+                
+                photoMarkers.push(marker);
+                
+                // Update map view to show all markers
+                if (photoMarkers.length === 1) {
+                    map.setView([photoData.latitude, photoData.longitude], 15);
+                } else if (photoMarkers.length > 1) {
+                    const group = new L.featureGroup(photoMarkers);
+                    map.fitBounds(group.getBounds().pad(0.1));
+                }
+            }
+        }
+
+        // Add KML layer to map
+        function addKMLLayer(kmlItem) {
+            const layer = L.geoJSON(kmlItem.geojson, {
+                style: {
+                    color: '#e74c3c',
+                    weight: 3,
+                    opacity: 0.8
+                },
+                pointToLayer: function(feature, latlng) {
+                    return L.circleMarker(latlng, {
+                        radius: 6,
+                        fillColor: '#e74c3c',
+                        color: '#c0392b',
+                        weight: 2,
+                        opacity: 1,
+                        fillOpacity: 0.8
+                    });
+                }
+            }).addTo(map);
+
+            kmlLayers.push(layer);
+
+            // Update map view if this is the first KML and no photos
+            if (photos.length === 0 && kmlLayers.length === 1) {
+                map.fitBounds(layer.getBounds().pad(0.1));
+            }
+        }
+
+        // Display photo in sidebar
+        function displayPhoto(photoData) {
+            const container = document.getElementById('photoContainer');
+            const photoDiv = document.createElement('div');
+            photoDiv.className = 'photo-item';
+            
+            const img = document.createElement('img');
+            img.src = photoData.src;
+            img.className = 'photo-thumbnail';
+            img.alt = photoData.name;
+            
+            const infoDiv = document.createElement('div');
+            infoDiv.className = 'photo-info';
+            
+            const nameElement = document.createElement('h4');
+            nameElement.textContent = photoData.name;
+            
+            const coordsElement = document.createElement('p');
+            if (photoData.latitude !== null && photoData.longitude !== null) {
+                coordsElement.textContent = 'Coordinates: ' + photoData.latitude.toFixed(6) + ', ' + photoData.longitude.toFixed(6);
+            } else {
+                coordsElement.textContent = 'No GPS coordinates';
+                coordsElement.style.color = '#e74c3c';
+            }
+            
+            const dateElement = document.createElement('p');
+            dateElement.textContent = 'Added: ' + new Date(photoData.timestamp).toLocaleString();
+            
+            infoDiv.appendChild(nameElement);
+            infoDiv.appendChild(coordsElement);
+            infoDiv.appendChild(dateElement);
+            
+            photoDiv.appendChild(img);
+            photoDiv.appendChild(infoDiv);
+            container.appendChild(photoDiv);
+        }
+
+        // Display KML in sidebar
+        function displayKML(kmlItem) {
+            const container = document.getElementById('kmlContainer');
+            const kmlDiv = document.createElement('div');
+            kmlDiv.className = 'kml-item';
+            
+            const nameElement = document.createElement('h4');
+            nameElement.textContent = kmlItem.name;
+            
+            const featuresElement = document.createElement('p');
+            featuresElement.textContent = 'Features: ' + kmlItem.geojson.features.length;
+            
+            const dateElement = document.createElement('p');
+            dateElement.textContent = 'Added: ' + new Date(kmlItem.timestamp).toLocaleString();
+            
+            kmlDiv.appendChild(nameElement);
+            kmlDiv.appendChild(featuresElement);
+            kmlDiv.appendChild(dateElement);
+            container.appendChild(kmlDiv);
+        }
+
+        // Update counts
+        function updateCounts() {
+            document.getElementById('photoCount').textContent = photos.length;
+            document.getElementById('kmlCount').textContent = kmlData.length;
+        }
+
+        // Show error message
+        function showError(message) {
+            const statusArea = document.getElementById('statusArea');
+            const errorDiv = document.createElement('div');
+            errorDiv.className = 'error';
+            errorDiv.textContent = message;
+            statusArea.appendChild(errorDiv);
+        }
+
+        // Show success message
+        function showSuccess(message) {
+            const statusArea = document.getElementById('statusArea');
+            const successDiv = document.createElement('div');
+            successDiv.className = 'success';
+            successDiv.textContent = message;
+            statusArea.appendChild(successDiv);
+        }
+
+        // Initialize preview maps for modal
+        function initializeLiveMaps() {
+            for (let i = 0; i < photos.length; i += 2) {
+                const photo1 = photos[i];
+                const photo2 = photos[i + 1];
+                
+                // Initialize map for first photo
+                const photo1Id = 'photo_' + i + '_1';
+                const mapDiv1 = document.getElementById('map_' + photo1Id);
+                if (mapDiv1 && !liveMaps[photo1Id]) {
+                    const liveMap1 = L.map(mapDiv1).setView([photo1.latitude, photo1.longitude], 15);
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        attribution: '© OpenStreetMap contributors'
+                    }).addTo(liveMap1);
+                    
+                    L.marker([photo1.latitude, photo1.longitude]).addTo(liveMap1);
+                    
+                    const kmlLayers1 = [];
+                    kmlData.forEach(kml => {
+                        const layer = L.geoJSON(kml.geojson, {
+                            style: { color: '#e74c3c', weight: 3, opacity: 0.8 }
+                        }).addTo(liveMap1);
+                        kmlLayers1.push(layer);
+                    });
+                    
+                    liveMaps[photo1Id] = liveMap1;
+                    liveMapKMLLayers[photo1Id] = kmlLayers1;
+                }
+                
+                // Initialize map for second photo if exists
+                if (photo2) {
+                    const photo2Id = 'photo_' + i + '_2';
+                    const mapDiv2 = document.getElementById('map_' + photo2Id);
+                    if (mapDiv2 && !liveMaps[photo2Id]) {
+                        const liveMap2 = L.map(mapDiv2).setView([photo2.latitude, photo2.longitude], 15);
+                        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                            attribution: '© OpenStreetMap contributors'
+                        }).addTo(liveMap2);
+                        
+                        L.marker([photo2.latitude, photo2.longitude]).addTo(liveMap2);
+                        
+                        const kmlLayers2 = [];
+                        kmlData.forEach(kml => {
+                            const layer = L.geoJSON(kml.geojson, {
+                                style: { color: '#e74c3c', weight: 3, opacity: 0.8 }
+                            }).addTo(liveMap2);
+                            kmlLayers2.push(layer);
+                        });
+                        
+                        liveMaps[photo2Id] = liveMap2;
+                        liveMapKMLLayers[photo2Id] = kmlLayers2;
+                    }
+                }
+            }
+        }
+
+        // Toggle KML layer visibility
+        function toggleKMLLayer(photoId) {
+            const checkbox = document.getElementById('kml_' + photoId);
+            const kmlLayersForThisMap = liveMapKMLLayers[photoId];
+            
+            if (!checkbox || !kmlLayersForThisMap) return;
+            
+            const showKML = checkbox.checked;
+            const targetMap = liveMaps[photoId];
+            
+            kmlLayersForThisMap.forEach(layer => {
+                if (showKML) {
+                    targetMap.addLayer(layer);
+                } else {
+                    targetMap.removeLayer(layer);
+                }
+            });
+        }
+
+        // Generate and preview report
+        function previewReport() {
+            const modal = document.getElementById('reportModal');
+            const reportContent = document.getElementById('reportContent');
+            
+            // Show loading
+            reportContent.innerHTML = '<div class="loading">Generating report...</div>';
+            modal.style.display = 'block';
+            
+            try {
+                // Clear content and build using DOM
+                reportContent.innerHTML = '';
+                
+                // Add title
+                const title = document.createElement('div');
+                title.className = 'report-title';
+                title.textContent = 'Map Report';
+                reportContent.appendChild(title);
+                
+                // Add generation date
+                const dateSection = document.createElement('div');
+                dateSection.className = 'report-section';
+                const dateHeader = document.createElement('h3');
+                dateHeader.textContent = 'Generated on ' + new Date().toLocaleDateString();
+                dateSection.appendChild(dateHeader);
+                reportContent.appendChild(dateSection);
+
+                if (photos.length > 0) {
+                    // Process photos two at a time for each page
+                    for (let i = 0; i < photos.length; i += 2) {
+                        const photo1 = photos[i];
+                        const photo2 = photos[i + 1];
+                        
+                        // Create page container
+                        const pageDiv = document.createElement('div');
+                        pageDiv.className = 'report-page';
+                        
+                        // First photo with its map
+                        const photo1Id = 'photo_' + i + '_1';
+                        const pair1 = createPhotoMapPair(photo1, photo1Id);
+                        pageDiv.appendChild(pair1);
+                        
+                        // Second photo if exists
+                        if (photo2) {
+                            const photo2Id = 'photo_' + i + '_2';
+                            const pair2 = createPhotoMapPair(photo2, photo2Id);
+                            pageDiv.appendChild(pair2);
+                        }
+                        
+                        reportContent.appendChild(pageDiv);
+                        
+                        // Add page break if not the last page
+                        if (i + 2 < photos.length) {
+                            const pageBreak = document.createElement('div');
+                            pageBreak.className = 'page-break';
+                            reportContent.appendChild(pageBreak);
+                        }
+                    }
+                }
+
+                if (kmlData.length > 0 && photos.length === 0) {
+                    const kmlSection = document.createElement('div');
+                    kmlSection.className = 'report-section';
+                    const kmlHeader = document.createElement('h3');
+                    kmlHeader.textContent = 'KML Data (' + kmlData.length + ' files)';
+                    kmlSection.appendChild(kmlHeader);
+                    
+                    kmlData.forEach(kml => {
+                        const kmlDiv = document.createElement('div');
+                        kmlDiv.style.marginBottom = '10px';
+                        kmlDiv.style.padding = '10px';
+                        kmlDiv.style.backgroundColor = '#f8f9fa';
+                        kmlDiv.style.borderRadius = '4px';
+                        
+                        const kmlName = document.createElement('h4');
+                        kmlName.textContent = kml.name;
+                        
+                        const kmlFeatures = document.createElement('p');
+                        kmlFeatures.innerHTML = '<strong>Features:</strong> ' + kml.geojson.features.length;
+                        
+                        const kmlAdded = document.createElement('p');
+                        kmlAdded.innerHTML = '<strong>Added:</strong> ' + new Date(kml.timestamp).toLocaleString();
+                        
+                        kmlDiv.appendChild(kmlName);
+                        kmlDiv.appendChild(kmlFeatures);
+                        kmlDiv.appendChild(kmlAdded);
+                        kmlSection.appendChild(kmlDiv);
+                    });
+                    reportContent.appendChild(kmlSection);
+                }
+
+                // Initialize live maps after content is loaded
+                setTimeout(function() {
+                    initializeLiveMaps();
+                }, 100);
+            } catch (error) {
+                reportContent.innerHTML = '<div class="error">Error generating report: ' + error.message + '</div>';
+                console.error('Report generation error:', error);
+            }
+        }
+
+        // Helper function to create photo-map pair
+        function createPhotoMapPair(photo, photoId) {
+            const pair = document.createElement('div');
+            pair.className = 'photo-map-pair';
+            
+            // Map section
+            const mapSection = document.createElement('div');
+            mapSection.className = 'photo-map';
+            
+            const controls = document.createElement('div');
+            controls.className = 'map-controls';
+            const label = document.createElement('label');
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.checked = true;
+            checkbox.id = 'kml_' + photoId;
+            checkbox.onchange = function() { toggleKMLLayer(photoId); };
+            label.appendChild(checkbox);
+            label.appendChild(document.createTextNode('Show KML'));
+            controls.appendChild(label);
+            
+            const mapDiv = document.createElement('div');
+            mapDiv.className = 'live-map';
+            mapDiv.id = 'map_' + photoId;
+            
+            mapSection.appendChild(controls);
+            mapSection.appendChild(mapDiv);
+            
+            // Photo details section
+            const details = document.createElement('div');
+            details.className = 'photo-details';
+            
+            const img = document.createElement('img');
+            img.src = photo.src;
+            img.alt = photo.name;
+            img.className = 'report-photo-image';
+            
+            const infoDiv = document.createElement('div');
+            infoDiv.className = 'photo-info-text';
+            
+            const name = document.createElement('h4');
+            name.textContent = photo.name;
+            
+            const coords = document.createElement('p');
+            if (photo.latitude !== null && photo.longitude !== null) {
+                coords.innerHTML = '<strong>Coordinates:</strong> ' + photo.latitude.toFixed(6) + ', ' + photo.longitude.toFixed(6);
+            } else {
+                coords.innerHTML = '<strong>Coordinates:</strong> Not available';
+                coords.style.color = '#e74c3c';
+            }
+            
+            const added = document.createElement('p');
+            added.innerHTML = '<strong>Added:</strong> ' + new Date(photo.timestamp).toLocaleString();
+            
+            infoDiv.appendChild(name);
+            infoDiv.appendChild(coords);
+            infoDiv.appendChild(added);
+            
+            details.appendChild(img);
+            details.appendChild(infoDiv);
+            
+            pair.appendChild(mapSection);
+            pair.appendChild(details);
+            
+            return pair;
+        }
+
+        // Export report to HTML
+        function exportToHTML() {
+            try {
+                showSuccess('Exporting HTML with interactive maps and KML data...');
+                
+                // Create a complete HTML document with embedded data
+                let htmlContent = '<!DOCTYPE html>\n<html>\n<head>\n<meta charset="UTF-8">\n<title>Interactive Map Report</title>\n';
+                htmlContent += '<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />\n';
+                htmlContent += '<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"><\/script>\n';
+                htmlContent += '<style>\n';
+                htmlContent += 'body { font-family: Arial, sans-serif; margin: 20px; line-height: 1.6; color: #333; }\n';
+                htmlContent += '.report-title { text-align: center; font-size: 32px; margin-bottom: 40px; color: #2c3e50; border-bottom: 3px solid #3498db; padding-bottom: 15px; }\n';
+                htmlContent += '.photo-map-pair { display: flex; margin-bottom: 40px; gap: 30px; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px; background: #fafafa; }\n';
+                htmlContent += '.photo-map { width: 45%; }\n';
+                htmlContent += '.live-map { width: 100%; height: 350px; border: 1px solid #ccc; border-radius: 6px; }\n';
+                htmlContent += '.map-controls { margin-bottom: 10px; padding: 8px; background: #e9ecef; border-radius: 4px; text-align: center; }\n';
+                htmlContent += '.map-controls label { font-weight: bold; color: #2c3e50; }\n';
+                htmlContent += '.photo-details { flex: 1; }\n';
+                htmlContent += '.report-photo-image { width: 100%; max-height: 300px; object-fit: cover; border-radius: 6px; margin-bottom: 15px; }\n';
+                htmlContent += '.photo-info-text { background: #f8f9fa; padding: 15px; border-radius: 6px; border-left: 4px solid #3498db; }\n';
+                htmlContent += '.photo-info-text h4 { margin: 0 0 10px 0; color: #2c3e50; }\n';
+                htmlContent += '.photo-info-text p { margin: 6px 0; color: #555; }\n';
+                htmlContent += '</style>\n</head>\n<body>\n';
+                
+                htmlContent += '<div class="report-title">Interactive Map Report</div>\n';
+                htmlContent += '<p style="text-align: center; color: #666; margin-bottom: 30px;">Generated on ' + new Date().toLocaleString() + '</p>\n';
+                
+                // Add each photo with its interactive map and KML layers
+                for (let i = 0; i < photos.length; i++) {
+                    const photo = photos[i];
+                    const photoId = 'photo_' + i;
+                    
+                    htmlContent += '<div class="photo-map-pair">\n';
+                    
+                    if (photo.latitude !== null && photo.longitude !== null) {
+                        htmlContent += '<div class="photo-map">\n';
+                        htmlContent += '<div class="map-controls">\n';
+                        htmlContent += '<label><input type="checkbox" checked id="kml_' + photoId + '" onchange="toggleKMLLayer(\'' + photoId + '\')">Show KML Data</label>\n';
+                        htmlContent += '</div>\n';
+                        htmlContent += '<div class="live-map" id="map_' + photoId + '"></div>\n';
+                        htmlContent += '</div>\n';
+                    }
+                    
+                    htmlContent += '<div class="photo-details">\n';
+                    htmlContent += '<img src="' + photo.src + '" class="report-photo-image" alt="' + photo.name + '">\n';
+                    htmlContent += '<div class="photo-info-text">\n';
+                    htmlContent += '<h4>' + photo.name + '</h4>\n';
+                    if (photo.latitude !== null && photo.longitude !== null) {
+                        htmlContent += '<p><strong>Coordinates:</strong> ' + photo.latitude.toFixed(6) + ', ' + photo.longitude.toFixed(6) + '</p>\n';
+                    } else {
+                        htmlContent += '<p style="color: #e74c3c;"><strong>Coordinates:</strong> No GPS data available</p>\n';
+                    }
+                    htmlContent += '<p><strong>Added:</strong> ' + new Date(photo.timestamp).toLocaleString() + '</p>\n';
+                    htmlContent += '</div>\n';
+                    htmlContent += '</div>\n';
+                    htmlContent += '</div>\n';
+                }
+                
+                // Add JavaScript with embedded data
+                htmlContent += '<script>\n';
+                htmlContent += 'const kmlData = ' + JSON.stringify(kmlData) + ';\n';
+                htmlContent += 'const photos = ' + JSON.stringify(photos) + ';\n';
+                htmlContent += 'let maps = {};\n';
+                htmlContent += 'let kmlLayers = {};\n\n';
+                
+                htmlContent += 'function toggleKMLLayer(photoId) {\n';
+                htmlContent += '  const checkbox = document.getElementById("kml_" + photoId);\n';
+                htmlContent += '  const layers = kmlLayers[photoId];\n';
+                htmlContent += '  const map = maps[photoId];\n';
+                htmlContent += '  if (!checkbox || !layers || !map) return;\n';
+                htmlContent += '  layers.forEach(layer => {\n';
+                htmlContent += '    if (checkbox.checked) {\n';
+                htmlContent += '      map.addLayer(layer);\n';
+                htmlContent += '    } else {\n';
+                htmlContent += '      map.removeLayer(layer);\n';
+                htmlContent += '    }\n';
+                htmlContent += '  });\n';
+                htmlContent += '}\n\n';
+                
+                htmlContent += 'document.addEventListener("DOMContentLoaded", function() {\n';
+                for (let i = 0; i < photos.length; i++) {
+                    const photo = photos[i];
+                    const photoId = 'photo_' + i;
+                    if (photo.latitude !== null && photo.longitude !== null) {
+                        htmlContent += '  const map' + i + ' = L.map("map_' + photoId + '").setView([' + photo.latitude + ', ' + photo.longitude + '], 15);\n';
+                        htmlContent += '  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {\n';
+                        htmlContent += '    attribution: "© OpenStreetMap contributors"\n';
+                        htmlContent += '  }).addTo(map' + i + ');\n';
+                        htmlContent += '  L.marker([' + photo.latitude + ', ' + photo.longitude + ']).addTo(map' + i + ');\n';
+                        htmlContent += '  maps["' + photoId + '"] = map' + i + ';\n';
+                        htmlContent += '  \n';
+                        htmlContent += '  // Add KML layers\n';
+                        htmlContent += '  const kmlLayersFor' + i + ' = [];\n';
+                        htmlContent += '  kmlData.forEach(function(kml) {\n';
+                        htmlContent += '    const layer = L.geoJSON(kml.geojson, {\n';
+                        htmlContent += '      style: { color: "#e74c3c", weight: 3, opacity: 0.8 },\n';
+                        htmlContent += '      pointToLayer: function(feature, latlng) {\n';
+                        htmlContent += '        return L.circleMarker(latlng, {\n';
+                        htmlContent += '          radius: 6, fillColor: "#e74c3c", color: "#c0392b",\n';
+                        htmlContent += '          weight: 2, opacity: 1, fillOpacity: 0.8\n';
+                        htmlContent += '        });\n';
+                        htmlContent += '      }\n';
+                        htmlContent += '    }).addTo(map' + i + ');\n';
+                        htmlContent += '    kmlLayersFor' + i + '.push(layer);\n';
+                        htmlContent += '  });\n';
+                        htmlContent += '  kmlLayers["' + photoId + '"] = kmlLayersFor' + i + ';\n';
+                        htmlContent += '  \n';
+                    }
+                }
+                htmlContent += '});\n';
+                htmlContent += '<\/script>\n';
+                htmlContent += '</body>\n</html>';
+                
+                // Create and download file
+                const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'interactive-map-report.html';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showSuccess('HTML exported successfully with KML data!');
+                
+            } catch (error) {
+                console.error('HTML export error:', error);
+                showError('Error exporting HTML: ' + error.message);
+            }
+        }
+
+        // Close modal
+        function closeModal() {
+            const modal = document.getElementById('reportModal');
+            modal.style.display = 'none';
+        }
+
+        // Close modal when clicking outside
+        window.onclick = function(event) {
+            const modal = document.getElementById('reportModal');
+            if (event.target === modal) {
+                closeModal();
+            }
+        }
+
+        // Initialize app
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeMap();
+            setupDragAndDrop();
+            updateCounts();
+        });
+    </script>
+</body>
+</html>
